@@ -1,0 +1,1659 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<project name="CloudIO-3.0" default="warPROD" basedir=".">
+	<property name="dependency-check.home" value="build/dependency-check-ant" />
+	<path id="dependency-check.path">
+		<pathelement location="${dependency-check.home}/dependency-check-ant.jar" />
+		<fileset dir="${dependency-check.home}/lib">
+			<include name="*.jar" />
+		</fileset>
+	</path>
+	<taskdef resource="dependency-check-taskdefs.properties">
+		<classpath refid="dependency-check.path" />
+	</taskdef>
+	<property environment="env" />
+	<condition property="env.BUILD_NUMBER" value="007">
+		<not>
+			<isset property="env.BUILD_NUMBER" />
+		</not>
+	</condition>
+	<condition property="env.TRAIL_VERSION_DAYS" value="30">
+		<not>
+			<isset property="env.TRAIL_VERSION_DAYS" />
+		</not>
+	</condition>
+
+	<!-- Initialize year,quarter,build type env variables if not set -->
+	<condition property="env.YEAR_IDENTIFIER" value="">
+		<not>
+			<isset property="env.YEAR_IDENTIFIER" />
+		</not>
+	</condition>
+	<condition property="env.QUARTER_IDENTIFIER" value="">
+		<not>
+			<isset property="env.QUARTER_IDENTIFIER" />
+		</not>
+	</condition>
+	<condition property="env.BUILD_IDENTIFIER" value="io">
+		<not>
+			<isset property="env.BUILD_IDENTIFIER" />
+		</not>
+	</condition>
+
+	<!-- Initialize seeded patch db types env variables if not set -->
+	<condition property="env.SEEDED_PATCH_DB_TYPES" value="ORACLE,MYSQL">
+		<not>
+			<isset property="env.SEEDED_PATCH_DB_TYPES" />
+		</not>
+	</condition>
+	
+	<condition property="env.DELETE_SEEDED_PATCH" value="Y">
+		<not>
+			<isset property="env.DELETE_SEEDED_PATCH" />
+		</not>
+	</condition>
+
+	<tstamp>
+		<format property="CURRENT_DATE" pattern="MM/dd/yyyy" />
+	</tstamp>
+	<condition property="env.INSTALLATION_DATE" value="${CURRENT_DATE}">
+		<not>
+			<isset property="env.INSTALLATION_DATE" />
+		</not>
+	</condition>
+	
+	<tstamp>
+		<format property="DATETIME_NOW" pattern="yyyy-MM-dd'T'HH:mm:ssXXX" />
+	</tstamp>
+	
+	<!-- Configure path to GWT SDK -->
+	<property name="findbugs.home" value="build/findbugs-3.0.1" />
+	<property name="web.xml.path" value="war/WEB-INF/web.xml">
+	</property>
+	<target name="removeGwtMappings">
+		<echo message="web.xml path: ${web.xml.path}" />
+		<replace file="${web.xml.path}" token="&lt;!-- GWT mappings start  --&gt;" value="&lt;!--" />
+		<replace file="${web.xml.path}" token="&lt;!-- GWT mappings end  --&gt;" value="--&gt;" />
+	</target>
+
+	<target name="removeReactMappings">
+		<echo message="web.xml path: ${web.xml.path}" />
+		<replace file="${web.xml.path}" token="&lt;!-- REACT mappings start --&gt;" value="&lt;!--" />
+		<replace file="${web.xml.path}" token="&lt;!-- REACT mappings end --&gt;" value="--&gt;" />
+	</target>
+	<path id="project.class.path">
+		<fileset dir="war/WEB-INF/lib">
+			<include name="*.jar" />
+			<include name="*.zip" />
+			<exclude name="jackson*src*" />
+			<exclude name="iText*src*" />
+			<exclude name="*server*src*" />
+			<exclude name="common*source*" />
+			<exclude name="gson*source*" />
+			<exclude name="jsoup*source*" />
+			<exclude name="selenium-server-standalone.jar" />
+			<exclude name="*javadoc*" />
+		</fileset>
+	</path>
+	<path id="project.react.class.path">
+		<fileset dir="lib">
+			<include name="*.jar" />
+			<exclude name="*src*" />
+		</fileset>
+	</path>
+
+	<target name="libs" description="Copy libs to WEB-INF/lib">
+		<copy todir="war/WEB-INF/lib" file="${gwt.sdk}/gwt-servlet.jar" />
+		<copy todir="war/WEB-INF/lib" file="${gwt.sdk}/gwt-servlet-deps.jar" />
+		<copy todir="war/WEB-INF/lib" file="${gwt.sdk}/requestfactory-server.jar" />
+		<copy todir="war/WEB-INF/lib" file="${gwt.sdk}/validation-api-1.0.0.GA.jar" />
+		<copy todir="war/WEB-INF/lib" file="${gwt.sdk}/elemental2-core-1.0.0-beta-1.jar" />
+	</target>
+
+	<target name="properties.built-in">
+		<echo message="The base directory: ${basedir}" />
+		<echo message="This file: ${ant.file}" />
+		<echo message="Ant version: ${ant.version}" />
+		<echo message="Project name: ${ant.project.name}" />
+		<echo message="Java version: ${ant.java.version}" />
+		<echo message="Module version: v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}" />
+		<property name="myclasspath" refid="project.class.path" />
+		<echo message="Classpath: ${myclasspath}" />
+	</target>
+
+	<target name="dev_javac" depends="clean,properties.built-in" description="Compile java source">
+		<mkdir dir="war/WEB-INF/classes" />
+		<mkdir dir="war/WEB-INF/lib" />
+		<javac srcdir="src" includes="**" encoding="utf-8" destdir="war/WEB-INF/classes" source="1.8" target="1.8" nowarn="true" debug="true" debuglevel="lines,vars,source">
+			<classpath refid="project.class.path" />
+		</javac>
+		<copy todir="war/WEB-INF/classes">
+			<fileset dir="src">
+				<exclude name="**/*.java" />
+				<exclude name="**/*.png" />
+				<exclude name="**/*.jpg" />
+				<exclude name="**/*.gif" />
+			</fileset>
+		</copy>
+	</target>
+
+	<target name="javac" depends="clean,properties.built-in, init" description="Compile java source">
+		<mkdir dir="war/WEB-INF/classes" />
+		<javac includes="**" encoding="utf-8" destdir="war/WEB-INF/classes" source="1.8" target="1.8" nowarn="true" debug="true" debuglevel="lines,source">
+			<src path="src" />
+			<classpath refid="project.class.path" />
+			<classpath refid="project.react.class.path" />
+			<exclude name="xxra/customhandlers/Custom*Email*.*" />
+		</javac>
+		<copy todir="war/WEB-INF/classes">
+			<fileset dir="src">
+				<exclude name="**/*.java" />
+				<exclude name="**/*.png" />
+				<exclude name="**/*.jpg" />
+				<exclude name="**/*.gif" />
+			</fileset>
+		</copy>
+	</target>
+	<target name="tvjavac" depends="clean,properties.built-in, init, tv-init" description="Compile java source">
+		<mkdir dir="war/WEB-INF/classes" />
+		<javac includes="**" encoding="utf-8" destdir="war/WEB-INF/classes" source="1.8" target="1.8" nowarn="true" debug="true" debuglevel="lines,source">
+			<src path="src" />
+			<classpath refid="project.class.path" />
+			<classpath refid="project.react.class.path" />
+			<exclude name="xxra/customhandlers/Custom*Email*.*" />
+		</javac>
+		<copy todir="war/WEB-INF/classes">
+			<fileset dir="src">
+				<exclude name="**/*.java" />
+				<exclude name="**/*.png" />
+				<exclude name="**/*.jpg" />
+				<exclude name="**/*.gif" />
+			</fileset>
+		</copy>
+	</target>
+	<target name="init" depends="properties.built-in" description="Increment GWT Module Number and Release Number">
+		<tstamp />
+		<replaceregexp byline="true">
+			<regexp pattern='public static final String GWT_MODULE = "v3r0io\d*";' />
+			<substitution expression='public static final String GWT_MODULE = "v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}";' />
+			<fileset dir="src/com/rapapp/platform/client/rpc">
+				<include name="RAConstants.java" />
+			</fileset>
+		</replaceregexp>
+		
+		<replaceregexp byline="true">
+			<regexp pattern='public static final String BUILD_DATE_SERVER = "2018-05-25T00:00:00Z";' />
+			<substitution expression='public static final String BUILD_DATE_SERVER = "${DATETIME_NOW}";' />
+			<fileset dir="src/com/rapapp/platform/client/rpc">
+				<include name="RAConstants.java" />
+			</fileset>
+		</replaceregexp>
+
+		<replaceregexp byline="true">
+			<regexp pattern='public static final String CLI_VERSION = "v3r0io\d*";' />
+			<substitution expression='public static final String CLI_VERSION = "v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}";' />
+			<fileset dir="src/io/cloudio/cmd/patch">
+				<include name="PatchingClient.java" />
+			</fileset>
+		</replaceregexp>
+
+		<replaceregexp byline="true">
+			<regexp pattern="module rename-to='v3r0io\d*'" />
+			<substitution expression="module rename-to='v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}'" />
+			<fileset dir="src/io/cloudio">
+				<include name="*.gwt.xml" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern="CloudIO Platform v3.0, build: .* #\d*" />
+			<substitution expression="CloudIO Platform v3.0, build: ${TODAY} #${env.BUILD_NUMBER}" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-value>dev&lt;/param-value>" />
+			<substitution expression="&lt;param-value>prod&lt;/param-value>" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<replaceregexp byline="true">
+			<regexp pattern="public static final Double RELEASE_NUMBER = \d*" />
+			<substitution expression="public static final Double RELEASE_NUMBER = ${env.BUILD_NUMBER}" />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="ReleaseManagerServlet.java" />
+			</fileset>
+		</replaceregexp>
+	</target>
+	<target name="tv-init" description="Add Trail Version Snippet">
+		<replaceregexp byline="true">
+			<regexp pattern='public static final String IS_RE = "_TV_EN_";' />
+			<substitution expression='public static final String IS_RE = "\\\\u0059";' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='public static final Date RE_D = null;' />
+			<substitution expression='public static final Date RE_D = new Date("${env.INSTALLATION_DATE}");' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+
+		<replaceregexp byline="true">
+			<regexp pattern='_TV_NOD_' />
+			<substitution expression='${env.TRAIL_VERSION_DAYS}' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='\/\*-VALIDATE_TRAIL_VERSION START' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='END_VALIDATE_TRAIL_VERSION\*\/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='\/\/ REPLACE_TV_CODE_PLEASE_DO_NOT_DELETE_THIS_LINE' />
+			<substitution expression='if("Y".equals(IS_RE)) {if(!isREValid()) {sendREOutput(response);return;}}' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+
+	</target>
+	<target name="super-dev-mode" description="Super Dev Mode">
+		<java failonerror="true" fork="true" classname="com.google.gwt.dev.codeserver.CodeServer">
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+			<jvmarg value="-Xss64M" />
+			<jvmarg value="-Xms2048M" />
+			<jvmarg value="-Xmx4096M" />
+			<jvmarg value="-XX:MaxMetaspaceSize=512m" />
+			<arg value="-src" />
+			<arg value="src" />
+			<arg value="-noprecompile" />
+			<arg value="com.rapapp.platform.indexDEV" />
+		</java>
+	</target>
+	<target name="genDbJson">
+		<copy file="build/db.properties" todir="war/WEB-INF/classes" />
+		<copy file="build/log4j2.xml" todir="war/WEB-INF/classes" />
+		<java fork="true" failonerror="true" classname="io.cloudio.db.upgrade.ScriptGenerator">
+			<arg value="${env.SEEDED_PATCH_DB_TYPES}" />
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+
+		</java>
+		<copy todir="war/WEB-INF/classes/io/cloudio/db/scripts">
+			<fileset dir="src/io/cloudio/db/scripts" includes="**" />
+		</copy>
+		<delete file="war/WEB-INF/classes/db.properties" failonerror="true" />
+		<delete file="war/WEB-INF/classes/log4j2.xml" failonerror="true" />
+	</target>
+
+	<target name="genSeededPatches">
+		<copy file="build/db.properties" todir="war/WEB-INF/classes" />
+		<java fork="true" failonerror="true" classname="io.cloudio.db.upgrade.PatchGenerator">
+			<arg value="${env.SEEDED_PATCH_DB_TYPES}" />
+			<arg value="${env.DELETE_SEEDED_PATCH}" />
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+
+		</java>
+		<copy todir="war/WEB-INF/classes/com/rapapp/platform/installer/patches">
+			<fileset dir="src/com/rapapp/platform/installer/patches" includes="**" />
+		</copy>
+		<delete file="war/WEB-INF/classes/db.properties" failonerror="true" />
+	</target>
+
+	<target name="genInstallerScripts">
+		<java fork="true" failonerror="true" classname="io.cloudio.db.upgrade.InstallerScriptGenerator">
+			<arg value="${env.SEEDED_PATCH_DB_TYPES}" />
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+
+		</java>
+		<copy todir="war/WEB-INF/classes/com/rapapp/platform/installer/scripts">
+			<fileset dir="src/com/rapapp/platform/installer/scripts" includes="**" />
+		</copy>
+	</target>
+
+	<target name="memoryUtils">
+		<java fork="true" failonerror="true" classname="com.rapapp.platform.server.MemoryUtils">
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+
+		</java>
+	</target>
+
+	<target name="warPRODWithOutDbJson" depends="javac,cloudio-cli,warOnly" description="Create a war file for PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_PROD.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+	<target name="warPROD" depends="javac,genDbJson,genInstallerScripts,genSeededPatches,cloudio-cli,warOnly" description="Create a war file for PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_PROD.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+	<target name="warPRODQuick" depends="javac,warOnly" description="Create a war file for PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_PROD.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+	<target name="trailVersionWarPROD" depends="tvjavac,genDbJson,cloudio-cli,warOnly,findbugs" description="Create a war file for PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_TV.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+
+	<target name="warDEV" depends="javac,warOnly" description="Create a war file for DEV">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_DEV.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+	<target name="jBoss-DEV" description="Create a war file for DEV">
+		<delete file="deploy/ROOT_DEV_JB.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_DEV.war" dest="deploy/ROOT_DEV_JB" />
+		<delete file="deploy/ROOT_DEV_JB/WEB-INF/lib/xml-apis-ext-1.3.04.jar" failonerror="true" />
+		<delete file="deploy/ROOT_DEV_JB/WEB-INF/lib/xml-apis-1.3.04.jar" failonerror="true" />
+		<!-- <copy file="build/log4j2.xml" tofile="deploy/ROOT_DEV_WL/WEB-INF/classes/log4j2.xml" overwrite="true" />-->
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>/cloudio/dev&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_DEV_JB/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>logPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>logPath&lt;/param-name>&lt;param-value>/cloudio/dev&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_DEV_JB/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/ROOT_DEV_JB.war">
+			<fileset dir="deploy/ROOT_DEV_JB">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_DEV_JB">
+		</delete>
+	</target>
+
+
+	<target name="jBoss-PROD" depends="jBoss-DEV" description="Create a war file for PROD">
+		<delete file="deploy/ROOT_PROD_JB.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_PROD_JB" />
+		<delete file="deploy/ROOT_PROD_JB/WEB-INF/lib/xml-apis-ext-1.3.04.jar" failonerror="true" />
+		<delete file="deploy/ROOT_PROD_JB/WEB-INF/lib/xml-apis-1.3.04.jar" failonerror="true" />
+		<!-- <copy file="build/log4j2.xml" tofile="deploy/ROOT_PROD_WL/WEB-INF/classes/log4j2.xml" overwrite="true" />-->
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>/cloudio&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_PROD_JB/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>logPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>logPath&lt;/param-name>&lt;param-value>/cloudio&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_PROD_JB/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/ROOT_PROD_JB.war">
+			<fileset dir="deploy/ROOT_PROD_JB">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_JB">
+		</delete>
+	</target>
+	<target name="weblogic-DEV" description="Create a war file for DEV">
+		<delete file="deploy/ROOT_DEV_WL.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_DEV.war" dest="deploy/ROOT_DEV_WL" />
+		<delete file="deploy/ROOT_DEV_WL/WEB-INF/lib/xml-apis-ext-1.3.04.jar" failonerror="true" />
+		<delete file="deploy/ROOT_DEV_WL/WEB-INF/lib/xml-apis-1.3.04.jar" failonerror="true" />
+		<!-- <copy file="build/log4j2.xml" tofile="deploy/ROOT_DEV_WL/WEB-INF/classes/log4j2.xml" overwrite="true" />-->
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>/cloudio/dev&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_DEV_WL/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/ROOT_DEV_WL.war">
+			<fileset dir="deploy/ROOT_DEV_WL">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_DEV_WL">
+		</delete>
+	</target>
+
+	<target name="weblogic-TEST" description="Create a war file for DEV">
+		<delete file="deploy/ROOT_TEST_WL.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_TEST_WL" />
+		<delete file="deploy/ROOT_TEST_WL/WEB-INF/lib/xml-apis-ext-1.3.04.jar" failonerror="true" />
+		<delete file="deploy/ROOT_TEST_WL/WEB-INF/lib/xml-apis-1.3.04.jar" failonerror="true" />
+		<!-- <copy file="build/log4j2.xml" tofile="deploy/ROOT_TEST_WL/WEB-INF/classes/log4j2.xml" overwrite="true" />-->
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>/cloudio/test&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_TEST_WL/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/ROOT_TEST_WL.war">
+			<fileset dir="deploy/ROOT_TEST_WL">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_TEST_WL">
+		</delete>
+	</target>
+
+	<target name="weblogic-PROD" depends="weblogic-DEV,weblogic-TEST" description="Create a war file for PROD">
+		<delete file="deploy/ROOT_PROD_WL.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_PROD_WL" />
+		<delete file="deploy/ROOT_PROD_WL/WEB-INF/lib/xml-apis-ext-1.3.04.jar" failonerror="true" />
+		<delete file="deploy/ROOT_PROD_WL/WEB-INF/lib/xml-apis-1.3.04.jar" failonerror="true" />
+		<!-- <copy file="build/log4j2.xml" tofile="deploy/ROOT_PROD_WL/WEB-INF/classes/log4j2.xml" overwrite="true" />-->
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>/cloudio&lt;/param-value>" />
+			<fileset dir="deploy/ROOT_PROD_WL/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/ROOT_PROD_WL.war">
+			<fileset dir="deploy/ROOT_PROD_WL">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_WL">
+		</delete>
+	</target>
+
+	<target name="om-PROD" description="Create a war with source files">
+		<delete file="deploy/ROOT_PROD_OM.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_PROD_OM" />
+		<mkdir dir="deploy/ROOT_PROD_OM/src" />
+		<copy todir="deploy/ROOT_PROD_OM/src">
+			<fileset dir="war/src/v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}/src">
+				<include name="**" />
+			</fileset>
+		</copy>
+		<copy todir="deploy/ROOT_PROD_OM/src">
+			<fileset dir="war/WEB-INF/deploy/v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}/symbolMaps">
+				<include name="**" />
+			</fileset>
+		</copy>
+		<zip destfile="deploy/ROOT_PROD_OM.war">
+			<fileset dir="deploy/ROOT_PROD_OM">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_OM">
+		</delete>
+	</target>
+
+	<target name="uikit-PROD" description="Create a war file with uikit for tomcat">
+		<delete file="deploy/ROOT_PROD_UIKIT.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_PROD_UIKIT" />
+		<mkdir dir="deploy/ROOT_PROD_UIKIT/uikit" />
+		<copy todir="deploy/ROOT_PROD_UIKIT/uikit">
+			<fileset dir="war/uikit">
+				<include name="**" />
+			</fileset>
+		</copy>
+		<zip destfile="deploy/ROOT_PROD_UIKIT.war">
+			<fileset dir="deploy/ROOT_PROD_UIKIT">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_UIKIT">
+		</delete>
+	</target>
+
+	<target name="eb-license-init" depends="properties.built-in" description="">
+		<tstamp />
+		<replaceregexp byline="true">
+			<regexp pattern='private static final String ENV_TYPE = "INSTANCE";' />
+			<substitution expression='private static final String ENV_TYPE = "BEAN_STALK";' />
+			<fileset dir="src/com/rapapp/platform/installer/steps">
+				<include name="InstUtil.java" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<target name="eb-PROD" description="Create a war file for Elastic Beanstalk PROD">
+		<delete file="deploy/ROOT_PROD_EB.war" failonerror="false">
+		</delete>
+		<unzip src="deploy/ROOT_PROD.war" dest="deploy/ROOT_PROD_EB" />
+		<mkdir dir="deploy/ROOT_PROD_EB/.ebextensions" />
+		<copy todir="deploy/ROOT_PROD_EB/.ebextensions">
+			<fileset dir="war/ebextensions">
+				<include name="**" />
+			</fileset>
+		</copy>
+		<zip destfile="deploy/ROOT_PROD_EB.war">
+			<fileset dir="deploy/ROOT_PROD_EB">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_EB">
+		</delete>
+	</target>
+
+	<target name="cleanupClasses">
+		<delete dir="war/WEB-INF/classes" />
+	</target>
+
+	<target name="copyScriptsAndPatches">
+		<copy todir="war/WEB-INF/classes/io/cloudio/db/scripts">
+			<fileset dir="src/io/cloudio/db/scripts" includes="**" />
+		</copy>
+
+		<copy todir="war/WEB-INF/classes/com/rapapp/platform/installer/patches">
+			<fileset dir="src/com/rapapp/platform/installer/patches" includes="**" />
+		</copy>
+	</target>
+
+
+	<target name="license-init" depends="license-check">
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/mobile/handlers">
+				<include name="StatusHandler.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/mobile/handlers">
+				<include name="StatusHandler.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="LoaderServlet.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="LoaderServlet.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='nextPage = Pages.InitSubDomain; // Inst_check Dont remove comment' />
+			<substitution expression='nextPage = Pages.ValidateAuthentication;' />
+			<fileset dir="src/com/rapapp/platform/installer">
+				<include name="InstallerServlet.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/customobjects/rest">
+				<include name="StatusObj.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/customobjects/rest">
+				<include name="StatusObj.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/rest">
+				<include name="RestAPI.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/rest">
+				<include name="RestAPI.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/secure">
+				<include name="SessionManager.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server/secure">
+				<include name="SessionManager.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='/\*-@@inst_check' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="Util.java" />
+			</fileset>
+		</replaceregexp>
+		<replaceregexp byline="true">
+			<regexp pattern='@@inst_check\*/' />
+			<substitution expression='//' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="Util.java" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<target name="license-check">
+		<fileset id="statusHandler" dir="src/com/rapapp/platform/server/mobile/handlers" includes="StatusHandler.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="restAPI" dir="src/com/rapapp/platform/server/rest" includes="RestAPI.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="indexPage" dir="src/com/rapapp/platform/server" includes="IndexPage.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="loaderServlet" dir="src/com/rapapp/platform/server" includes="LoaderServlet.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="util" dir="src/com/rapapp/platform/server" includes="Util.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="installerServlet" dir="src/com/rapapp/platform/installer" includes="InstallerServlet.java">
+			<not>
+				<contains text="nextPage = Pages.InitSubDomain; // Inst_check Dont remove comment" />
+			</not>
+		</fileset>
+		<fileset id="sessionManager" dir="src/com/rapapp/platform/server" includes="SessionManager.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fileset id="statusObj" dir="src/com/rapapp/platform/server/customobjects/rest" includes="StatusObj.java">
+			<not>
+				<and>
+					<contains text="/*-@@inst_check" />
+					<contains text="@@inst_check*/" />
+				</and>
+			</not>
+		</fileset>
+		<fail message="missing license string at statusHandler file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="statusHandler" />
+			</condition>
+		</fail>
+		<fail message="missing license string at restAPI file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="restAPI" />
+			</condition>
+		</fail>
+		<fail message="missing license string at indexPage file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="indexPage" />
+			</condition>
+		</fail>
+		<fail message="missing license string at loaderServlet file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="loaderServlet" />
+			</condition>
+		</fail>
+		<fail message="missing license string at util file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="util" />
+			</condition>
+		</fail>
+		<fail message="missing license string at installerServlet file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="installerServlet" />
+			</condition>
+		</fail>
+		<fail message="missing license string at sessionManager file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="sessionManager" />
+			</condition>
+		</fail>
+		<fail message="missing license string at statusObj file">
+			<condition>
+				<resourcecount when="greater" count="0" refid="statusObj" />
+			</condition>
+		</fail>
+	</target>
+
+	<target name="copy-dbjson">
+		<copy file="src/db.json" todir="war/WEB-INF/classes" />
+	</target>
+
+	<target name="eb-License-PROD" depends="cleanupClasses, eb-license-init, javac, copyScriptsAndPatches, warOnly" description="Create a license war file for Elastic Beanstalk PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT_PROD_EB_LIC.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+		<unzip src="deploy/ROOT_PROD_EB_LIC.war" dest="deploy/ROOT_PROD_EB_LIC" />
+		<mkdir dir="deploy/ROOT_PROD_EB_LIC/.ebextensions" />
+		<copy todir="deploy/ROOT_PROD_EB_LIC/.ebextensions">
+			<fileset dir="war/ebextensions">
+				<include name="**" />
+			</fileset>
+		</copy>
+		<zip destfile="deploy/ROOT_PROD_EB_LIC.war">
+			<fileset dir="deploy/ROOT_PROD_EB_LIC">
+			</fileset>
+		</zip>
+		<delete dir="deploy/ROOT_PROD_EB_LIC">
+		</delete>
+	</target>
+
+	<target name="licensePROD" depends="cleanupClasses, license-init, javac, copyScriptsAndPatches, warOnly" description="Create a license war file for PROD">
+		<copy file="deploy/dev.war" tofile="deploy/ROOT.war" overwrite="true" />
+		<delete file="deploy/dev.war" failonerror="true" />
+	</target>
+
+	<target name="warOnly" description="Create a war file">
+		<mkdir dir="deploy" />
+		<delete file="war/WEB-INF/lib/gxt-server.jar" failonerror="false" />
+		<unzip src="war/WEB-INF/lib/gxt-2.3.1a-gwt22.jar" overwrite="false" dest="war/WEB-INF/classes" />
+		<jar destfile="war/WEB-INF/lib/gxt-server.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="com/extjs/gxt/ui/client/util/Util.class" />
+				<include name="com/extjs/gxt/ui/client/Style*.class" />
+				<include name="com/extjs/gxt/ui/client/core/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/event/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/store/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/data/**/*.class" />
+			</fileset>
+		</jar>
+		<delete dir="war/WEB-INF/classes/com/extjs" failonerror="true" />
+		<delete includeemptydirs="true">
+			<fileset dir="deploy" includes="dev.war" />
+		</delete>
+		<copy file="lib/elemental2-dom-1.0.0-beta-1.jar" todir="war/WEB-INF/lib" />
+		<!-- #4506 Fix. Current GWT Jetty version does not support log4j 2.17.1 jars, Hence adding them manually while preparing war file -->
+		<copy file="build/log4j-api-2.17.1.jar" todir="war/WEB-INF/lib" />
+		<copy file="build/log4j-core-2.17.1.jar" todir="war/WEB-INF/lib" />
+		<copy file="build/log4j-jcl-2.17.1.jar" todir="war/WEB-INF/lib" />
+		<!-- #4005 Fix. Current GWT Jetty version does not support gson 2.8.3 version, Hence adding them manually while preparing war file -->
+		<copy file="build/gson-2.9.0.jar" todir="war/WEB-INF/lib" />
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>pathval&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+
+		<zip destfile="deploy/dev.war">
+			<fileset dir="war">
+				<include name="WEB-INF/classes/com/rapapp/platform/client/common/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/rpc/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/mdata/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/patch/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/raexp/**" />
+				<exclude name="WEB-INF/classes/com/rapapp/platform/client/raexp/funtions/ui/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/context/**" />
+				<include name="WEB-INF/classes/com/rapapp/platform/client/RapAppService.class" />
+				<include name="WEB-INF/classes/io/cloudio/client/expression/**" />
+				<include name="WEB-INF/classes/io/cloudio/client/future/**" />
+			</fileset>
+			<fileset dir="war">
+				<include name="resource*/**" />
+				<include name="pages/**" />
+				<include name="jsontest/**" />
+				<include name="app/**" />
+				<include name="react/**" />
+				<include name="*.css" />
+				<include name="*.map" />
+				<exclude name="src/**" />
+				<include name="vendor/**" />
+				<exclude name="uikit/**" />
+				<include name="*.js" />
+				<include name="*.ico" />
+				<include name="*.jsp" />
+				<include name="*.sql" />
+				<include name="*.html" />
+				<exclude name="index*.html" />
+				<include name="v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}*/**" />
+				<include name="WEB-INF/**" />
+				<exclude name="cportal/**" />
+				<exclude name="WEB-INF/classes/ra.properties" />
+				<exclude name="WEB-INF/classes/log4j2.xml" />
+				<exclude name="WEB-INF/classes/com/extjs/**" />
+				<exclude name="WEB-INF/classes/com/rapapp/platform/client/**" />
+				<exclude name="WEB-INF/classes/io/cloudio/client/**" />
+				<exclude name="WEB-INF/classes/com/google/**" />
+				<exclude name="WEB-INF/classes/org/swfupload/**" />
+				<exclude name="WEB-INF/classes/io/cloudio/mock/**" />
+				<exclude name="WEB-INF/classes/io/cloudio/test/**" />
+				<!--exclude name="WEB-INF/deploy/**" /-->
+				<exclude name="WEB-INF/lib/gxt-2.3.1a-gwt22.jar" />
+				<exclude name="WEB-INF/lib/mysql-connector-java-8.0.15.jar" />
+				<exclude name="WEB-INF/lib/rapapp-server-orig.jar" />
+				<exclude name="WEB-INF/lib/servlet-api.jar" />
+				<exclude name="WEB-INF/lib/websocket-api-1.1.jar" />
+				<exclude name="WEB-INF/lib/gwt-dev.jar" />
+				<exclude name="WEB-INF/lib/gwt-user.jar" />
+				<exclude name="WEB-INF/lib/gwt-elemental.jar" />
+				<exclude name="WEB-INF/lib/gwt-codeserver.jar" />
+				<exclude name="WEB-INF/lib/gwt-ajaxloader.jar" />
+				<exclude name="WEB-INF/lib/gwt-maps*.jar" />
+				<exclude name="WEB-INF/lib/gwt-log*.jar" />
+				<exclude name="WEB-INF/lib/gwtexpress*" />
+				<exclude name="WEB-INF/lib/cybs*" />
+				<exclude name="WEB-INF/lib/DealerPortalSalexTaxHandler.jar" />
+				<exclude name="WEB-INF/lib/Payment*.jar" />
+				<exclude name="WEB-INF/lib/SoapSso*.jar" />
+				<exclude name="WEB-INF/lib/SpeedTax*.jar" />
+				<exclude name="WEB-INF/lib/UpdateUser*.jar" />
+				<exclude name="WEB-INF/lib/org.apache.xml.serializer-2.7.1.jar" />
+				<exclude name="WEB-INF/lib/ValidateToken*.jar" />
+				<exclude name="WEB-INF/lib/selenium-server-standalone-2.53.0.jar" />
+				<exclude name="WEB-INF/lib/BM-CustomerUpdate-client.jar" />
+				<exclude name="WEB-INF/lib/*javadoc*" />
+				<exclude name="WEB-INF/lib/*source*" />
+				<exclude name="WEB-INF/lib/*src*" />
+				<exclude name="**/*.scc" />
+				<exclude name="**/*.java" />
+				<exclude name="WEB-INF/lib/cglib-nodep-*.jar" />
+				<exclude name="WEB-INF/lib/hamcrest-core-*.jar" />
+				<exclude name="WEB-INF/lib/javassist-*.jar" />
+				<exclude name="WEB-INF/lib/junit-*.jar" />
+				<exclude name="WEB-INF/lib/mockito-core-*.jar" />
+				<exclude name="WEB-INF/classes/com/rapapp/platform/installer/patches/oracle/SeededRole_Oracle_MD.zip" />
+				<exclude name="WEB-INF/classes/com/rapapp/platform/installer/patches/mysql/SeededRole_MySQL_MD.zip" />
+				<!-- Do not exclude objenesis, it is being referenced for Cloner jar-->
+				<!-- <exclude name="WEB-INF/lib/objenesis-*.jar" /> -->
+				<exclude name="WEB-INF/lib/powermock-mockito-*.jar" />
+				<exclude name="WEB-INF/lib/ojdbc*.jar" />
+				<!-- #4506 Fix. Log4j 2.1 has vulnerability. Current GWT Jetty version does not support log4j 2.17.1 jars, Hence adding them manually while preparing war file and using 2.1 jars while development -->
+				<exclude name="WEB-INF/lib/log4j-api-2.1.jar" />
+				<exclude name="WEB-INF/lib/log4j-core-2.1.jar" />
+				<!-- #4005 Fix. Higher JDK support. Current GWT Jetty version does not support gson 2.9.0 jars, Hence adding them manually while preparing war file and using 2.8.3 jars while development -->
+				<exclude name="WEB-INF/lib/gson-2.8.3.jar" />
+			</fileset>
+			<!--fileset dir="war" defaultexcludes="true">
+				<include name="WEB-INF/classes/xxra/**" />
+			</fileset-->
+		</zip>
+		<delete file="war/WEB-INF/lib/gxt-server.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-client.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-server-orig.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-server.jar" failonerror="true" />
+
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-value>prod&lt;/param-value>" />
+			<substitution expression="&lt;param-value>dev&lt;/param-value>" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<target name="deploy" description="Deploy to rapapp.com">
+		<copy file="deploy/dev.war" tofile="/t01/mnt/vol1/apache-tomcat-7.0.37/webapps/ROOT.war" overwrite="true" />
+	</target>
+	<target name="reactClean" description="Create a react war">
+		<delete dir="war/react" />
+		<delete>
+			<fileset dir="war" includes="main**.**" />
+		</delete>
+		<ant antfile="build_react.xml" target="clean">
+			<property name="homedir" value="." />
+		</ant>
+	</target>
+
+	<target name="reactCompile" description="Compile react sources">
+		<ant antfile="build_react.xml" target="gwtc">
+			<property name="homedir" value="." />
+		</ant>
+	</target>
+	<target name="reactWar" description="Create a react folder">
+
+		<copy todir="war/react">
+			<fileset dir="react/war">
+				<exclude name="WEB-INF/**" />
+				<exclude name="src/**" />
+			</fileset>
+
+		</copy>
+		<copy todir="war">
+			<fileset dir="war/react/static/css">
+				<include name="*.css" />
+				<include name="*.map" />
+			</fileset>
+		</copy>
+		<copy file="war/react/cloudio-sw.js" tofile="war/cloudio-sw.js" overwrite="true" />
+	</target>
+
+	<target name="obfuscate-war" depends="obfuscate-warOnly" description="Create a war file">
+	</target>
+
+	<target name="clean" description="Cleans this project">
+		<delete dir="war/WEB-INF/classes" failonerror="false" />
+		<mkdir dir="war/WEB-INF/classes" />
+		<delete file="war/WEB-INF/lib/gxt-server.jar" failonerror="false" />
+		<delete file="war/WEB-INF/lib/rapapp-client.jar" failonerror="false" />
+		<delete file="war/WEB-INF/lib/rapapp-server-orig.jar" failonerror="false" />
+		<delete file="war/WEB-INF/lib/rapapp-server.jar" failonerror="false" />
+	</target>
+
+	<target name="rajar" depends="javac">
+		<delete file="war/WEB-INF/lib/rapapp-client.jar" failonerror="false" />
+		<delete file="war/WEB-INF/lib/rapapp-server-orig.jar" failonerror="false" />
+
+		<jar destfile="war/WEB-INF/lib/rapapp-server-orig.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<exclude name="org/swfupload/**" />
+				<exclude name="com/extjs/**" />
+				<exclude name="com/rapapp/platform/client/**" />
+				<exclude name="de/**" />
+				<exclude name="bsh/**" />
+				<exclude name="*.properties" />
+				<exclude name="*.xml" />
+				<exclude name="*.rpc" />
+			</fileset>
+			<fileset dir="war/WEB-INF/classes">
+				<include name="com/rapapp/platform/client/common/**" />
+				<include name="com/rapapp/platform/client/rpc/RAExcep**" />
+			</fileset>
+		</jar>
+		<jar destfile="war/WEB-INF/lib/rapapp-client.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<exclude name="com/rapapp/platform/installer/**" />
+				<exclude name="com/rapapp/gwt/**" />
+				<exclude name="com/rapapp/platform/server/**" />
+				<exclude name="com/rapapp/platform/installer/**" />
+				<exclude name="com/rapapp/platform/client/icons/**" />
+				<exclude name="com/rapapp/platform/client/widget/**" />
+				<exclude name="com/rapapp/platform/client/components/**" />
+				<exclude name="com/rapapp/platform/client/jsni/**" />
+				<exclude name="com/rapapp/platform/client/view/**" />
+				<exclude name="com/rapapp/platform/client/rules/**" />
+				<exclude name="com/rapapp/platform/client/images/**" />
+				<exclude name="com/rapapp/platform/client/controller/**" />
+				<exclude name="com/rapapp/platform/client/model/**" />
+				<exclude name="com/rapapp/platform/client/index*" />
+				<exclude name="com/rapapp/platform/client/DND*" />
+				<exclude name="com/rapapp/platform/client/JSHooks*" />
+				<exclude name="com/rapapp/platform/client/RapAppServiceAsync.class" />
+				<exclude name="com/rapapp/platform/client/JQueryHooks*" />
+				<exclude name="com/rapapp/platform/client/Session*" />
+				<exclude name="com/rapapp/platform/client/*Callback*" />
+				<exclude name="com/rapapp/platform/client/*Listener*" />
+				<exclude name="com/rapapp/platform/client/chartfusion/**" />
+				<exclude name="com/rapapp/platform/client/richtexttoolbar/**" />
+				<exclude name="com/rapapp/platform/index.gwt.xml" />
+				<exclude name="com/extjs/**" />
+				<exclude name=".data/**" />
+				<exclude name="net/**" />
+				<exclude name="xxra/**" />
+				<exclude name="com/av/**" />
+				<exclude name="*.properties" />
+				<exclude name="*.xml" />
+				<exclude name="*.rpc" />
+			</fileset>
+		</jar>
+	</target>
+
+	<target name="jar" depends="javac">
+		<jar destfile="deploy/rapapp.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="xxra/**/*.class" />
+				<include name="com/rapapp/gwt/**/*.class" />
+				<include name="**/*.tpl" />
+				<include name="com/rapapp/gwt/**/*.xml" />
+				<include name="com/rapapp/platform/client/R*.class" />
+				<include name="com/rapapp/platform/client/common/**/*.class" />
+				<include name="com/rapapp/platform/client/raexp/**/*.class" />
+				<include name="com/rapapp/platform/client/mdata/**/*.class" />
+				<include name="com/rapapp/platform/client/patch/**/*.class" />
+				<include name="com/rapapp/platform/client/rpc/**/*.class" />
+				<include name="com/rapapp/platform/server/**/*.class" />
+				<include name="com/rapapp/platform/server/**/*.xml" />
+				<include name="org/apache/**/*.class" />
+				<include name="bsh/**/*.class" />
+			</fileset>
+			<fileset dir="src">
+				<include name="com/rapapp/platform/client/mdata/RPCModelData.java" />
+				<include name="com/rapapp/platform/client/rpc/*.java" />
+				<include name="com/rapapp/platform/client/utils/*.java" />
+			</fileset>
+		</jar>
+		<jar destfile="deploy/rapapp-src.jar">
+			<fileset dir="src">
+				<include name="**/*.tpl" />
+				<include name="xxra/**/*.java" />
+				<include name="com/rapapp/gwt/**/*.java" />
+				<include name="com/rapapp/gwt/**/*.xml" />
+				<include name="com/rapapp/platform/client/R*.java" />
+				<include name="com/rapapp/platform/client/common/**/*.java" />
+				<include name="com/rapapp/platform/client/raexp/**/*.java" />
+				<include name="com/rapapp/platform/client/mdata/**/*.java" />
+				<include name="com/rapapp/platform/client/patch/**/*.java" />
+				<include name="com/rapapp/platform/client/rpc/**/*.java" />
+				<include name="com/rapapp/platform/client/utils/**/*.java" />
+				<include name="com/rapapp/platform/server/**/*.java" />
+				<include name="com/rapapp/platform/server/**/*.xml" />
+				<include name="org/apache/**/*.java" />
+				<include name="bsh/**/*.java" />
+			</fileset>
+		</jar>
+	</target>
+
+	<target name="obfuscate-warOnly" depends="obfuscate, warOnly">
+	</target>
+	<target name="obfuscate" depends="rajar">
+		<taskdef resource="proguard/ant/task.properties" classpath="lib/proguard.jar" />
+		<proguard printmapping="out.map" renamesourcefileattribute="CloudIO">
+			-libraryjars  ${java.home}/lib/rt.jar
+      -libraryjars war/WEB-INF/lib/commons-pool-1.6.jar
+      -libraryjars war/WEB-INF/lib/commons-io-2.4.jar
+      -libraryjars war/WEB-INF/lib/commons-fileupload-1.3.1.jar
+      -libraryjars war/WEB-INF/lib/commons-beanutils-1.9.2.jar
+      -libraryjars war/WEB-INF/lib/commons-logging-1.2.jar
+      -libraryjars war/WEB-INF/lib/commons-codec-1.10.jar
+      -libraryjars war/WEB-INF/lib/commons-lang3-3.4.jar
+      -libraryjars war/WEB-INF/lib/ibatis-2.3.4.726.jar
+      -libraryjars war/WEB-INF/lib/httpcore-4.1.jar
+      -libraryjars war/WEB-INF/lib/httpclient-4.1.1.jar
+      -libraryjars war/WEB-INF/lib/gwt-servlet.jar
+      -libraryjars war/WEB-INF/lib/gwt-servlet-deps.jar
+      -libraryjars war/WEB-INF/lib/gson-2.5.jar
+      -libraryjars war/WEB-INF/lib/google-oauth-client-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/google-http-client-jackson2-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/google-http-client-jackson-1.17.0-rc.jar
+      -libraryjars war/WEB-INF/lib/google-http-client-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/google-api-services-plus-v1-rev104-1.17.0-rc.jar
+      -libraryjars war/WEB-INF/lib/google-api-services-drive-v2-rev143-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/google-api-client-java6-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/google-api-client-1.19.0.jar
+      -libraryjars war/WEB-INF/lib/gdata-core-1.0.jar
+      -libraryjars war/WEB-INF/lib/gdata-client-1.0.jar
+      -libraryjars war/WEB-INF/lib/gdata-calendar-2.0.jar
+      -libraryjars war/WEB-INF/lib/freemarker.jar
+      -libraryjars war/WEB-INF/lib/fndext.jar
+      -libraryjars war/WEB-INF/lib/fcexporthandler.jar
+      -libraryjars war/WEB-INF/lib/fcexporter.jar
+      -libraryjars war/WEB-INF/lib/ecj-3.7.jar
+      -libraryjars war/WEB-INF/lib/dom4j-1.6.1.jar
+      -libraryjars war/WEB-INF/lib/commons-net-3.1.jar
+      -libraryjars war/WEB-INF/lib/commons-jexl-2.1.1.jar
+      -libraryjars war/WEB-INF/lib/commons-digester-2.1.jar
+      -libraryjars war/WEB-INF/lib/commons-dbcp-1.4.jar
+      -libraryjars war/WEB-INF/lib/commons-collections-3.2.1.jar
+      -libraryjars war/WEB-INF/lib/com.fasterxml.jackson.core.jar
+      -libraryjars war/WEB-INF/lib/cloning-1.7.8.jar
+      -libraryjars war/WEB-INF/lib/batik-all-1.7.jar
+      -libraryjars war/WEB-INF/lib/avalon-framework-4.2.0.jar
+      -libraryjars war/WEB-INF/lib/activation-1.1.jar
+      -libraryjars war/WEB-INF/lib/yuicompressor-2.4.7.jar
+      -libraryjars war/WEB-INF/lib/xsu12.jar
+      -libraryjars war/WEB-INF/lib/xstream-1.3.1.jar
+      -libraryjars war/WEB-INF/lib/xpp3_min-1.1.4c.jar
+      -libraryjars war/WEB-INF/lib/xmlgraphics-commons-1.5.jar
+      -libraryjars war/WEB-INF/lib/xmlbeans-2.3.0.jar
+      -libraryjars war/WEB-INF/lib/xercesImpl-2.11.0.jar
+      -libraryjars war/WEB-INF/lib/xalan-2.7.0.jar
+      -libraryjars war/WEB-INF/lib/websocket-api.jar
+      -libraryjars war/WEB-INF/lib/velocity-1.6.2.jar
+      -libraryjars war/WEB-INF/lib/velocity-1.6.2-dep.jar
+      -libraryjars war/WEB-INF/lib/validation-api-1.0.0.GA.jar
+      -libraryjars war/WEB-INF/lib/tomcat-dbcp.jar
+      -libraryjars war/WEB-INF/lib/sqljdbc4.jar
+      -libraryjars war/WEB-INF/lib/slf4j-api-1.6.1.jar
+      -libraryjars war/WEB-INF/lib/signpost-core-1.2.1.1.jar
+      -libraryjars war/WEB-INF/lib/servlet-api.jar
+      -libraryjars war/WEB-INF/lib/selenium-server-standalone.jar
+      -libraryjars war/WEB-INF/lib/quartz-2.2.2.jar
+      -libraryjars war/WEB-INF/lib/poi-scratchpad-3.10-FINAL-20140208.jar
+      -libraryjars war/WEB-INF/lib/poi-ooxml-schemas-3.10-FINAL-20140208.jar
+      -libraryjars war/WEB-INF/lib/poi-ooxml-3.10-FINAL-20140208.jar
+      -libraryjars war/WEB-INF/lib/poi-3.10-FINAL-20140208.jar
+      -libraryjars war/WEB-INF/lib/pdfbox-1.8.6.jar
+      -libraryjars war/WEB-INF/lib/ojdbc6.jar
+      -libraryjars war/WEB-INF/lib/objenesis-1.1.jar
+      -libraryjars war/WEB-INF/lib/microsoft-translator-java-api-0.6.1-jar-with-dependencies.jar
+      -libraryjars war/WEB-INF/lib/mail.jar
+      -libraryjars war/WEB-INF/lib/log4j-1.2.16.jar
+      -libraryjars war/WEB-INF/lib/linkedin-j.jar
+      -libraryjars war/WEB-INF/lib/jxls-reader-1.0.2.jar
+      -libraryjars war/WEB-INF/lib/jxls-core-1.0.2.jar
+      -libraryjars war/WEB-INF/lib/jt400.jar
+      -libraryjars war/WEB-INF/lib/json.jar
+      -libraryjars war/WEB-INF/lib/jopenid-1.07.jar
+      -libraryjars war/WEB-INF/lib/jettison-1.2.jar
+      -libraryjars war/WEB-INF/lib/jdom-1.1.jar
+      -libraryjars war/WEB-INF/lib/javax.transaction_1.0.0.0_1-1.jar
+      -libraryjars war/WEB-INF/lib/jackson-all-1.9.4.jar
+      -libraryjars war/WEB-INF/lib/cisfrest.jar
+      -libraryjars war/WEB-INF/lib/merchantsdk-2.13.117.jar
+      -libraryjars war/WEB-INF/lib/paypal-core-1.4.3.jar
+      -libraryjars war/WEB-INF/lib/opencsv-3.3.jar
+      -libraryjars war/WEB-INF/lib/jsoup-1.8.2.jar
+      -libraryjars war/WEB-INF/lib/sfwsc_29.jar
+      -libraryjars war/WEB-INF/lib/sfwspartner.jar
+      -libraryjars war/WEB-INF/lib/dropbox-core-sdk-1.8.2.jar
+      -libraryjars war/WEB-INF/lib/cassandra-all-2.0.2.jar
+      -libraryjars war/WEB-INF/lib/cassandra-driver-core-2.0.2.jar
+      -libraryjars war/WEB-INF/lib/metrics-core-3.0.2.jar
+      -libraryjars war/WEB-INF/lib/netty-3.9.0.Final.jar
+      -libraryjars war/WEB-INF/lib/guava-14.0.jar
+      -libraryjars war/WEB-INF/lib/oracle.jar
+      -libraryjars war/WEB-INF/lib/ldapjclnt11.jar
+      -libraryjars war/WEB-INF/lib/xmlparserv2.jar
+      -libraryjars war/WEB-INF/lib/gxt-server.jar
+
+		 	-injars    war/WEB-INF/lib/rapapp-server-orig.jar
+
+		 	-outjars   war/WEB-INF/lib/rapapp-server.jar
+			-verbose
+			-target 1.8
+			-dontoptimize
+			-dontpreverify
+			-flattenpackagehierarchy ra
+			-dontshrink
+			-keepattributes Exceptions,InnerClasses,Signature,Deprecated,SourceFile,LineNumberTable,LocalVariable*Table,*Annotation*,Synthetic,EnclosingMethod,InnerClasses
+			-ignorewarnings
+
+			-keep public class * implements javax.servlet.Filter
+
+			-keep public class * implements com.ibatis.sqlmap.client.extensions.TypeHandlerCallback
+
+			-keep public class * implements java.io.Serializable
+			
+			-keepclassmembers public class * implements java.io.Serializable {
+				*;
+			}
+
+			-keep public class * implements javax.servlet.Servlet {
+				public *;
+			}
+			
+			-keep public class * implements com.rapapp.platform.server.secure.Keep
+
+			-keepclassmembers public class * implements com.rapapp.platform.server.secure.Keep {
+				 public *;
+			} 
+			
+			-keep public class * implements com.rapapp.platform.server.secure.KeepPrivate
+
+			-keepclassmembers public class * implements com.rapapp.platform.server.secure.KeepPrivate {
+				 *;
+			}  
+			
+			-keepclassmembers enum * {
+			    public *;
+			}
+		  </proguard>
+		<delete dir="war/WEB-INF/classes" failonerror="true" includeemptydirs="true">
+			<exclude name="*.properties" />
+			<exclude name="*.xml" />
+			<exclude name="*.rpc" />
+		</delete>
+	</target>
+	<property name="selenium.dir" location="seleniumtests" />
+	<property name="selenium.results" location="results" />
+	<target name="Run-Selenium-Tests">
+		<java jar="${gxt.sdk}/selenium-server-standalone.jar" fork="true">
+			<arg value="-htmlSuite" />
+			<arg value="*firefox" />
+			<arg value="http://qt.cloudioidc-lnx.com:9090/" />
+			<arg value="${selenium.dir}/ButtonActionsSuite-1.html" />
+			<arg value="${selenium.results}/ButtonActionsSuite-1.html" />
+		</java>
+		<java jar="${gxt.sdk}/selenium-server-standalone.jar" fork="true">
+			<arg value="-htmlSuite" />
+			<arg value="*firefox" />
+			<arg value="http://qt.cloudioidc-lnx.com:9090/" />
+			<arg value="${selenium.dir}/GridButtonActions.html" />
+			<arg value="${selenium.results}/GridButtonActions.html" />
+		</java>
+		<java jar="${gxt.sdk}/selenium-server-standalone.jar" fork="true">
+			<arg value="-htmlSuite" />
+			<arg value="*firefox" />
+			<arg value="http://qt.cloudioidc-lnx.com:9090/" />
+			<arg value="${selenium.dir}/UIRulesSuite.html" />
+			<arg value="${selenium.results}/UIRulesSuite.html" />
+		</java>
+		<java jar="${gxt.sdk}/selenium-server-standalone.jar" fork="true">
+			<arg value="-htmlSuite" />
+			<arg value="*firefox" />
+			<arg value="http://applocal.cloudioidc-lnx.com:5050/" />
+			<arg value="${selenium.dir}/BuildTestSuite.html" />
+			<arg value="${selenium.results}/BuildTestSuite.html" />
+		</java>
+	</target>
+
+	<property name="cloudio-cli.path" value="deploy/cloudio-cli" />
+	<target name="cloudio-cli" depends="">
+		<delete dir="${cloudio-cli.path}" failonerror="false" />
+		<delete dir="deploy/cloudio-cli" failonerror="false" />
+		<delete file="deploy/cloudio-cli.zip" failonerror="false" />
+		<mkdir dir="${cloudio-cli.path}" />
+		<mkdir dir="${cloudio-cli.path}/lib" />
+		<mkdir dir="${cloudio-cli.path}/bin" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/Application/subdomain_1" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/Application/subdomain_2" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/rapapp/subdomain_1" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/rapapp/subdomain_2" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/Common/application_patches" />
+		<mkdir dir="${cloudio-cli.path}/PATCH_DIRECTORY/Common/rapapp_patches" />
+
+		<copy todir="${cloudio-cli.path}/lib" flatten="true">
+			<fileset dir="war/WEB-INF/lib">
+				<include name="commons-logging*.jar" />
+				<include name="http*.jar" />
+				<include name="gson*.jar" />
+				<include name="commons-io*.jar" />
+				<exclude name="*src*" />
+				<exclude name="*javadoc*" />
+				<exclude name="*source*" />
+			</fileset>
+		</copy>
+
+		<copy todir="${cloudio-cli.path}" flatten="true">
+			<fileset dir="src/io/cloudio/cmd">
+				<include name="README.txt" />
+			</fileset>
+		</copy>
+
+		<copy todir="${cloudio-cli.path}/bin" flatten="false">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="io/cloudio/cmd/*.class" />
+				<include name="io/cloudio/cmd/patch/*.class" />
+				<include name="io/cloudio/cmd/scriptrunner/*.class" />
+				<include name="com/rapapp/platform/client/common/Base64Coder.class" />
+				<include name="com/rapapp/platform/client/rpc/RAException.class" />
+			</fileset>
+		</copy>
+
+		<path id="jar.classpath">
+			<fileset dir="${cloudio-cli.path}">
+				<include name="lib/*.jar" />
+			</fileset>
+		</path>
+		<pathconvert property="mf.classpath" pathsep=" ">
+			<path refid="jar.classpath" />
+			<mapper>
+				<chainedmapper>
+					<flattenmapper />
+					<globmapper from="*.jar" to="lib/*.jar" />
+				</chainedmapper>
+			</mapper>
+		</pathconvert>
+		<jar destfile="${cloudio-cli.path}/cloudio-installer-${env.YEAR_IDENTIFIER}.${env.QUARTER_IDENTIFIER}.${env.BUILD_NUMBER}.jar" basedir="${cloudio-cli.path}/bin">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="com/rapapp/platform/installer/util/*.class" />
+				<include name="com/rapapp/platform/installer/BCrypt.class" />
+			</fileset>
+			<manifest>
+				<attribute name="Main-Class" value="io.cloudio.cmd.scriptrunner.Installer" />
+				<attribute name="Class-Path" value="${mf.classpath}" />
+			</manifest>
+		</jar>
+		<delete dir="${cloudio-cli.path}/bin" failonerror="false" />
+		<copy todir="${cloudio-cli.path}/bin" flatten="false">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="io/cloudio/cmd/*.class" />
+				<include name="io/cloudio/cmd/patch/*.class" />
+				<include name="com/rapapp/platform/client/common/Base64Coder.class" />
+				<include name="com/rapapp/platform/client/rpc/RAException.class" />
+			</fileset>
+		</copy>
+
+		<jar destfile="${cloudio-cli.path}/cloudio-patchrunner-${env.YEAR_IDENTIFIER}.${env.QUARTER_IDENTIFIER}.${env.BUILD_NUMBER}.jar" basedir="${cloudio-cli.path}/bin">
+			<manifest>
+				<attribute name="Main-Class" value="io.cloudio.cmd.patch.PatchingClient" />
+				<attribute name="Class-Path" value="${mf.classpath}" />
+			</manifest>
+		</jar>
+
+		<jar destfile="${cloudio-cli.path}/cloudio-patchgen-${env.YEAR_IDENTIFIER}.${env.QUARTER_IDENTIFIER}.${env.BUILD_NUMBER}.jar" basedir="${cloudio-cli.path}/bin">
+			<manifest>
+				<attribute name="Main-Class" value="io.cloudio.cmd.patch.PatchingGenClient" />
+				<attribute name="Class-Path" value="${mf.classpath}" />
+			</manifest>
+		</jar>
+
+		<jar destfile="${cloudio-cli.path}/cloudio-getSerialNumber.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="io/cloudio/cmd/device/*.class" />
+				<include name="io/cloudio/cmd/os/*.class" />
+			</fileset>
+			<manifest>
+				<attribute name="Main-Class" value="io.cloudio.cmd.device.DeviceId" />
+				<attribute name="Class-Path" value="${mf.classpath}" />
+			</manifest>
+		</jar>
+
+		<copy todir="${cloudio-cli.path}">
+			<fileset dir="src/io/cloudio/cmd/scriptrunner">
+				<include name="config.properties" />
+			</fileset>
+		</copy>
+		<zip destfile="deploy/cloudio-cli.zip">
+			<fileset dir="${cloudio-cli.path}">
+				<include name="lib/*" />
+				<include name="PATCH_DIRECTORY/**" />
+				<include name="*.jar" />
+				<include name="README.txt" />
+				<include name="config.properties" />
+			</fileset>
+		</zip>
+		<delete dir="${cloudio-cli.path}" failonerror="false" />
+	</target>
+
+	<target name="findbugs">
+		<findbugs home="${findbugs.home}" output="xml" excludeFilter="build/findbugs_filter.xml" outputFile="build/findbugs.xml">
+			<auxClasspath path="war/WEB-INF/lib" />
+			<auxClasspath path="lib" />
+			<sourcePath path="src" />
+			<class location="war/WEB-INF/classes" />
+		</findbugs>
+	</target>
+
+	<target name="vscode" description="Copy Type files to VSCode Folder">
+		<copy todir="VSCode/assests/types" overwrite="true">
+			<fileset dir="react/client/src/react/types" includes="*" />
+		</copy>
+		<copy file="react/client/src/react/IOGlobal.js" tofile="VSCode/assests/IOGlobal.js" overwrite="true" />
+		<copy file="react/client/src/react/IOTypes.js" tofile="VSCode/assests/IOTypes.js" overwrite="true" />
+	</target>
+
+	<target name="monacoCodeCompletion" description="Copy SciptUtils method to moncaoEditorSuggestion">
+		<java fork="true" failonerror="true" classname="com.rapapp.platform.client.utils.CreateMonacoEditorSuggestions">
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+		</java>
+	</target>
+
+	<target name="cleangwt" description="Cleans this project">
+		<delete failonerror="false" includeemptydirs="true">
+			<fileset dir="war" includes="v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}*/**/**" />
+		</delete>
+		<delete dir="gwt-unitCache" failonerror="false" />
+		<delete dir="war/WEB-INF/deploy" failonerror="false" />
+	</target>
+
+	<!-- Configure path to GWT SDK -->
+	<target name="initGWT">
+		<echo message="Initializing GWT" />
+		<property name="gwt.sdk" location="lib" />
+		<property name="gxt.sdk" location="war/WEB-INF/lib" />
+		<property name="findbugs.home" value="build/findbugs-3.0.1" />
+		<path id="project.class.path">
+			<pathelement location="${gxt.sdk}/gxt-2.3.1a-gwt22.jar" />
+			<pathelement location="${gwt.sdk}/gwt-user.jar" />
+			<pathelement location="${gwt.sdk}/gwt-dev.jar" />
+			<pathelement location="${gwt.sdk}/gwt-servlet.jar" />
+			<pathelement location="${gwt.sdk}/gwt-servlet-deps.jar" />
+			<pathelement location="${gwt.sdk}/gwt-elemental.jar" />
+			<pathelement location="${gwt.sdk}/requestfactory-server.jar" />
+			<pathelement location="${gwt.sdk}/validation-api-1.0.0.GA.jar" />
+			<fileset dir="war/WEB-INF/lib">
+				<include name="*.jar" />
+				<include name="*.zip" />
+				<exclude name="jackson*src*" />
+				<exclude name="iText*src*" />
+				<exclude name="*server*src*" />
+				<exclude name="common*source*" />
+				<exclude name="gson*source*" />
+				<exclude name="jsoup*source*" />
+				<exclude name="selenium-server-standalone.jar" />
+				<exclude name="*javadoc*" />
+			</fileset>
+		</path>
+		<path id="project.react.class.path">
+			<fileset dir="lib">
+				<include name="*.jar" />
+				<exclude name="*src*" />
+			</fileset>
+		</path>
+	</target>
+
+	<target name="gwtcProd" description="GWT compile to JavaScript for PROD">
+		<java failonerror="true" fork="true" classname="com.google.gwt.dev.Compiler">
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+			<!-- add jvmarg -Xss16M or similar if you see a StackOverflowError -->
+			<jvmarg value="-Xss512M" />
+			<jvmarg value="-Xms1024M" />
+			<jvmarg value="-Xmx2048M" />
+			<jvmarg value="-XX:MaxMetaspaceSize=512m" />
+			<arg value="-localWorkers" />
+			<arg value="2" />
+			<!-- Use only single thread for gwt compile -->
+			<!-- <jvmarg value="-Dgwt.jjs.permutationWorkerFactory=com.google.gwt.dev.ThreadedPermutationWorkerFactory"/> -->
+			<arg value="-saveSource" />
+			<arg value="-saveSourceOutput" />
+			<arg value="war/src" />
+			<arg value="-logLevel" />
+			<arg value="INFO" />
+			<!--arg value="-XmethodNameDisplayMode" />
+		<arg value="ONLY_METHOD_NAME" /-->
+			<!--arg value="-compileReport" />	
+		<arg value="-XcompilerMetrics" />
+		<arg value="-XsoycDetailed" /-->
+			<arg value="-generateJsInteropExports" />
+			<arg value="-optimize" />
+			<arg value="9" />
+			<!-- Additional arguments like -style PRETTY or -logLevel DEBUG -->
+			<arg value="io.cloudio.Mobile" />
+		</java>
+		<concat destfile="war/WEB-INF/classes/gwt.rpc" fixlastline="true">
+			<fileset dir="war" defaultexcludes="true">
+				<include name="v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}/*.gwt.rpc" />
+			</fileset>
+		</concat>
+	</target>
+
+	<target name="gwtcDev" description="GWT compile to JavaScript for DEV">
+		<!--depends="javac" -->
+		<java failonerror="true" fork="true" classname="com.google.gwt.dev.Compiler">
+			<classpath>
+				<pathelement location="src" />
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+			<!-- add jvmarg -Xss16M or similar if you see a StackOverflowError -->
+			<jvmarg value="-Xss512M" />
+			<jvmarg value="-Xms1048M" />
+			<jvmarg value="-Xmx2096M" />
+			<jvmarg value="-XX:MaxMetaspaceSize=512m" />
+			<!-- Use only single thread for gwt compile -->
+			<jvmarg value="-Dgwt.jjs.permutationWorkerFactory=com.google.gwt.dev.ThreadedPermutationWorkerFactory" />
+			<arg value="-localWorkers" />
+			<arg value="1" />
+			<arg value="-logLevel" />
+			<arg value="INFO" />
+			<!--arg value="-style" />
+			<arg value="PRETTY" /-->
+			<arg value="-draftCompile" />
+			<arg value="-generateJsInteropExports" />
+			<!--arg value="-XenableClosureCompiler" /-->
+			<!-- Additional arguments like -style PRETTY or -logLevel DEBUG -->
+			<arg value="io.cloudio.Mobile" />
+		</java>
+		<concat destfile="war/WEB-INF/classes/gwt.rpc" fixlastline="true">
+			<fileset dir="war" defaultexcludes="true">
+				<include name="v3r0${env.YEAR_IDENTIFIER}${env.QUARTER_IDENTIFIER}${env.BUILD_IDENTIFIER}${env.BUILD_NUMBER}/*.gwt.rpc" />
+			</fileset>
+		</concat>
+	</target>
+
+	<target name="defaultReactIndexPage">
+		<replaceregexp byline="true">
+			<regexp pattern='public static boolean IS_REACT_LOGIN = false;' />
+			<substitution expression='public static boolean IS_REACT_LOGIN = true;' />
+			<fileset dir="src/com/rapapp/platform/server">
+				<include name="IndexPage.java" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<target name="gwtWarDEV" depends="cleangwt,initGWT,javac,gwtcDev,warDEV" description="Create dev build for gwt">
+	</target>
+
+	<target name="gwtWarPROD" depends="cleangwt,initGWT,javac,gwtcProd,warPROD" description="Create prod build for gwt">
+	</target>
+
+	<target name="gwtWarPRODWithOutDbJson" depends="cleangwt,initGWT,javac,gwtcProd,warPRODWithOutDbJson" description="Create prod build without db.json for gwt">
+	</target>
+
+	<!-- target: commonWarFiles -->
+	<target name="commonWarFiles" description="description">
+		<mkdir dir="deploy" />
+		<delete file="war/WEB-INF/lib/gxt-server.jar" failonerror="false" />
+		<unzip src="war/WEB-INF/lib/gxt-2.3.1a-gwt22.jar" overwrite="false" dest="war/WEB-INF/classes" />
+		<jar destfile="war/WEB-INF/lib/gxt-server.jar">
+			<fileset dir="war/WEB-INF/classes">
+				<include name="com/extjs/gxt/ui/client/util/Util.class" />
+				<include name="com/extjs/gxt/ui/client/Style*.class" />
+				<include name="com/extjs/gxt/ui/client/core/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/event/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/store/**/*.class" />
+				<include name="com/extjs/gxt/ui/client/data/**/*.class" />
+			</fileset>
+		</jar>
+		<delete dir="war/WEB-INF/classes/com/extjs" failonerror="true" />
+		<delete includeemptydirs="true">
+			<fileset dir="deploy" includes="dev.war" />
+		</delete>
+
+		<copy file="lib/elemental2-dom-1.0.0-beta-1.jar" todir="war/WEB-INF/lib" />
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-name>raPath&lt;/param-name>&lt;param-value>pathval&lt;/param-value>" />
+			<substitution expression="&lt;param-name>raPath&lt;/param-name>&lt;param-value>&lt;/param-value>" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<!--  target: postWarPrepare -->
+	<target name="postWarPrepare" description="description">
+		<delete file="war/WEB-INF/lib/gxt-server.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-client.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-server-orig.jar" failonerror="true" />
+		<delete file="war/WEB-INF/lib/rapapp-server.jar" failonerror="true" />
+
+		<replaceregexp byline="true">
+			<regexp pattern="&lt;param-value>prod&lt;/param-value>" />
+			<substitution expression="&lt;param-value>dev&lt;/param-value>" />
+			<fileset dir="war/WEB-INF">
+				<include name="web.xml" />
+			</fileset>
+		</replaceregexp>
+	</target>
+
+	<target name="junitTest">
+		<junit fork="yes" haltonfailure="yes">
+			<test name="io.cloudio.test.NodesTest" />
+			<formatter type="plain" usefile="false" />
+			<classpath>
+				<pathelement location="war/WEB-INF/classes" />
+				<path refid="project.class.path" />
+			</classpath>
+		</junit>
+	</target>
+	<target name="dependency-check" description="Dependency-Check Analysis">
+		<dependency-check projectname="Cloudio-3.0" reportoutputdirectory="build/dependency-reports/" reportformat="ALL" centralAnalyzerUseCache="false" nodeAuditAnalyzerUseCache="false">
+			<suppressionfile path="build/path/to/suppression.xml" />
+			<fileset dir="${basedir}/war/WEB-INF/lib">
+				<include name="**/*.jar" />
+				<exclude name="jackson-databind-*.jar" />
+				<exclude name="log4j*.jar" />
+				<exclude name="gwt*.jar" />
+			</fileset>
+			<fileset dir="lib">
+				<include name="**/*.jar" />
+				<exclude name="gwt*.jar" />
+			</fileset>
+			<fileset dir="lib">
+				<include name="log4j*.jar" />
+			</fileset>
+		</dependency-check>
+	</target>
+</project>
